@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RS Monitor · Mapa e radares</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:ital,wght@0,600;0,700;1,700&family=Chakra+Petch:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #05070A; --black: #000; --surface: #0C1117; --surface-deep: #0A0F15; --nav: #070A0E;
+    --border: #18222E; --divider: #141C26; --chip: #1E2A38;
+    --text: #E8EEF5; --strong: #F4F8FC; --text2: #C9D3DF; --muted: #8A97A8;
+    --accent: #2E8BFF; --ok: #3DDC97; --warn: #FFB020; --warn-bg: #1A1405; --warn-border: #4A3A10;
+    --danger: #FF4D3D; --danger-bg: #1A0A08; --danger-border: #5A1D18; --danger-text: #FF8A7D;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--black); color: var(--text); font-family: Barlow, sans-serif; }
+  button, input { font: inherit; }
+  .label { font-family: 'Chakra Petch', sans-serif; font-size: 11px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; }
+  .num { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+
+  .app { display: grid; grid-template-columns: 96px minmax(0, 1fr) 380px; height: 100vh; min-height: 640px; }
+
+  /* barra lateral do app */
+  .rail { background: var(--nav); border-right: 1px solid var(--divider); display: flex; flex-direction: column; gap: 10px; padding: 16px 10px; }
+  .logo { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Chakra Petch', sans-serif; line-height: 1; }
+  .logo b { font-size: 20px; font-weight: 600; }
+  .logo span { font-size: 9px; letter-spacing: 2px; color: var(--accent); }
+  .rail a { height: 76px; border-radius: 14px; border: 1px solid transparent; color: var(--muted); text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-family: 'Chakra Petch', sans-serif; font-size: 11px; letter-spacing: 1px; }
+  .rail a[aria-current] { background: #0B1A2E; border-color: var(--accent); color: var(--accent); }
+  .rail svg { width: 26px; height: 26px; }
+
+  /* mapa */
+  .map-wrap { position: relative; min-width: 0; }
+  #map { position: absolute; inset: 0; background: #0b0f14; }
+  .leaflet-container { font-family: Barlow, sans-serif; background: #0b0f14; }
+  .leaflet-tile-pane { filter: invert(1) hue-rotate(185deg) brightness(.82) contrast(.92) saturate(.55); }
+  .leaflet-control-attribution { background: rgba(5,7,10,.75) !important; color: var(--muted) !important; font-size: 10px; }
+  .leaflet-control-attribution a { color: var(--text2) !important; }
+
+  .overlay { position: absolute; z-index: 500; pointer-events: none; }
+  .overlay > * { pointer-events: auto; }
+  .top { top: 14px; left: 14px; right: 14px; display: flex; gap: 10px; align-items: center; }
+  .lights { flex: 1; display: flex; gap: 5px; padding: 10px 12px; background: rgba(5,7,10,.82); border: 1px solid var(--border); border-radius: 12px; }
+  .lights i { flex: 1; height: 10px; border-radius: 2px; background: #10161E; }
+  .chip { height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid var(--chip); background: rgba(12,17,23,.92); display: flex; align-items: center; gap: 8px; font-family: 'Chakra Petch', sans-serif; font-size: 13px; color: var(--text2); white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--muted); }
+
+  .alert { left: 14px; top: 70px; max-width: 420px; display: none; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--warn-border); background: rgba(26,20,5,.94); }
+  .alert.show { display: flex; }
+  .alert.danger { border-color: var(--danger-border); background: rgba(26,10,8,.95); }
+  .alert .big { font-size: 34px; }
+  .alert .sub { font-size: 14px; color: #D9C38A; }
+  .alert.danger .sub { color: var(--danger-text); }
+
+  .speedo { right: 14px; bottom: 26px; display: flex; align-items: flex-end; gap: 10px; }
+  .speed-box { padding: 10px 16px 12px; border-radius: 16px; background: rgba(5,7,10,.88); border: 1px solid var(--border); text-align: center; min-width: 120px; }
+  .speed-box .num { font-size: 56px; font-style: italic; color: var(--strong); }
+  .speed-box.over .num { color: var(--danger); }
+  .sign { width: 64px; height: 64px; border-radius: 50%; background: #fff; border: 7px solid #D7261E; color: #111; display: none; align-items: center; justify-content: center; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 26px; }
+  .sign.show { display: flex; }
+
+  /* painel da direita */
+  .side { background: var(--bg); border-left: 1px solid var(--divider); display: flex; flex-direction: column; min-height: 0; }
+  .side-scroll { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field + .field { margin-top: 10px; }
+  .field input { height: 44px; border-radius: 10px; border: 1px solid var(--chip); background: var(--surface-deep); color: var(--text); padding: 0 12px; outline: none; }
+  .field input:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { height: 46px; border-radius: 12px; border: 1px solid var(--chip); background: var(--surface-deep); color: var(--text2); font-family: 'Chakra Petch', sans-serif; font-size: 13px; letter-spacing: 1px; padding: 0 14px; cursor: pointer; }
+  .btn.primary { flex: 1; border: none; background: var(--accent); color: #02060C; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+  .status { font-size: 13px; color: var(--muted); min-height: 18px; margin-top: 10px; }
+  .status.error { color: var(--danger-text); }
+
+  .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .summary div { display: flex; flex-direction: column; gap: 4px; }
+  .summary .num { font-size: 26px; }
+  .summary small { font-size: 12px; color: var(--muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .card .v { display: flex; align-items: baseline; gap: 4px; }
+  .card .num { font-size: 28px; }
+  .card small { font-size: 13px; color: var(--muted); }
+  .bar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .bar i { display: block; height: 4px; width: 0; background: var(--accent); transition: width .25s linear; }
+
+  .list { display: flex; flex-direction: column; }
+  .item { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--divider); cursor: pointer; background: none; border-left: 0; border-right: 0; border-bottom: 0; color: inherit; text-align: left; width: 100%; }
+  .item:first-child { border-top: 0; }
+  .item .mini { width: 36px; height: 36px; border-radius: 50%; background: #fff; border: 4px solid #D7261E; color: #111; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 15px; }
+  .item .mini.unknown { background: #2A1414; border-color: #7A2A22; color: var(--danger-text); font-size: 12px; }
+  .item b { font-weight: 600; font-size: 14px; }
+  .item span { font-size: 12px; color: var(--muted); display: block; }
+  .item .d { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 18px; }
+  .item.passed { opacity: .35; }
+  .empty { font-size: 14px; color: var(--muted); }
+
+  .foot { padding: 10px 16px 14px; border-top: 1px solid var(--divider); font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .foot a { color: var(--text2); }
+
+  /* marcadores */
+  .cam { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid #D7261E; color: #111; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700; font-size: 12px; box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
+  .cam.unknown { background: #D7261E; color: #fff; font-size: 10px; }
+  .cam.red-light { border-color: var(--warn); }
+  .cam-off { width: 8px; height: 8px; border-radius: 50%; background: #5A6472; box-shadow: 0 0 0 2px rgba(0,0,0,.6); }
+  .car { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; }
+  .car svg { filter: drop-shadow(0 0 6px rgba(46,139,255,.8)); }
+  .pin { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; background: var(--accent); }
+  .pin.end { background: var(--ok); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 55vh auto; height: auto; }
+    .rail { display: none; }
+    .map-wrap { min-height: 55vh; }
+    .side { border-left: 0; border-top: 1px solid var(--divider); }
+    .alert { right: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Seções">
+    <div class="logo"><b>RS</b><span>MONITOR</span></div>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg>PAINEL</a>
+    <a href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4l-6 3v13l6-3 6 3 6-3V4l-6 3z"/><path d="M9 4v13"/><path d="M15 7v13"/></svg>MAPA</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>FALHAS</a>
+    <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14v-4"/><path d="M10 3h4"/></svg>PERF.</a>
+  </nav>
+
+  <main class="map-wrap">
+    <div id="map" role="application" aria-label="Mapa com a rota e os radares"></div>
+    <div class="overlay top">
+      <div class="lights" id="lights" aria-hidden="true"></div>
+      <div class="chip"><span class="dot" id="chip-dot"></span><span id="chip-text">Radares carregando…</span></div>
+    </div>
+    <div class="overlay alert" id="alert" role="status" aria-live="polite">
+      <div class="sign show" id="alert-sign" style="width:54px;height:54px;font-size:22px;border-width:6px">60</div>
+      <div>
+        <div class="label" id="alert-title">PRÓXIMO RADAR</div>
+        <div class="num big" id="alert-dist">—</div>
+        <div class="sub" id="alert-sub"></div>
+      </div>
+    </div>
+    <div class="overlay speedo">
+      <div class="sign" id="limit-sign" aria-label="Limite do próximo radar">60</div>
+      <div class="speed-box" id="speed-box">
+        <div class="num" id="speed">--</div>
+        <div class="label" style="color:var(--accent)">KM/H</div>
+      </div>
+    </div>
+  </main>
+
+  <section class="side" aria-label="Rota, radares e motor">
+    <div class="side-scroll">
+      <form class="box" id="route-form">
+        <div class="field">
+          <label class="label" for="from">Origem</label>
+          <input id="from" value="Bauru, SP" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="label" for="to">Destino</label>
+          <input id="to" value="Campinas, SP" autocomplete="off">
+        </div>
+        <div class="row">
+          <button class="btn" type="button" id="here" title="Usar minha posição como origem">MINHA POSIÇÃO</button>
+          <button class="btn primary" type="submit" id="go">TRAÇAR ROTA</button>
+        </div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+      </form>
+
+      <div class="box summary" aria-label="Resumo da rota">
+        <div><span class="label">Distância</span><span class="num" id="sum-dist">—</span><small id="sum-dist-u">km</small></div>
+        <div><span class="label">Tempo</span><span class="num" id="sum-time">—</span><small>estimado</small></div>
+        <div><span class="label">Radares</span><span class="num" id="sum-cams" style="color:var(--danger-text)">—</span><small>na rota</small></div>
+      </div>
+
+      <div>
+        <div class="label" style="margin:0 2px 8px">Motor · simulado</div>
+        <div class="cards" id="cards"></div>
+      </div>
+
+      <div class="row" style="margin-top:0">
+        <button class="btn primary" type="button" id="sim" disabled>SIMULAR VIAGEM</button>
+        <button class="btn" type="button" id="pause" disabled title="Pausar a simulação">PAUSAR</button>
+        <button class="btn" type="button" id="speedup" disabled title="Velocidade da simulação">×20</button>
+      </div>
+
+      <div class="box">
+        <div class="label" style="margin-bottom:6px">Radares na rota</div>
+        <div class="list" id="list"><div class="empty">Trace uma rota para ver os radares no caminho.</div></div>
+      </div>
+    </div>
+    <div class="foot">
+      Radares: <a href="https://github.com/Murkiriel/pardal" target="_blank" rel="noopener">Pardal</a> (DNIT, ANTT, DER-SP, CET, Inmetro, OSM — ODbL), atualização <span id="built">—</span>.
+      Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+      Rotas: OSRM. Busca: Nominatim. Protótipo: dados do motor simulados.
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(() => {
+  const PARDAL = 'https://raw.githubusercontent.com/murkiriel/pardal/main/';
+  const ON_ROUTE_M = 40;          // distância máxima do radar até a rota
+  const ALERT_M = 600;            // a partir de quando avisa
+  const $ = (id) => document.getElementById(id);
+  const fmt = (v, d = 0) => v.toFixed(d).replace('.', ',');
+  const thousands = (v) => Math.round(v).toLocaleString('pt-BR');
+
+  // ---------------------------------------------------------------- mapa
+  const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([-22.3246, -49.0606], 12);
+  L.control.zoom({ position: 'bottomleft' }).addTo(map);
+  // Mapa padrão do OpenStreetMap (sem chave), escurecido por filtro de cor no CSS (.leaflet-tile-pane).
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · radares <a href="https://github.com/Murkiriel/pardal">Pardal</a>',
+  }).addTo(map);
+
+  const layers = { route: L.layerGroup().addTo(map), cams: L.layerGroup().addTo(map), nearby: L.layerGroup().addTo(map), car: L.layerGroup().addTo(map) };
+
+  // ---------------------------------------------------------------- geometria (metros, projeção local)
+  const R = 6371000;
+  const rad = (d) => d * Math.PI / 180;
+  function haversine(a, b) {
+    const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function bearing(a, b) {
+    const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+    const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function project(p, lat0) { return [rad(p[1]) * R * Math.cos(rad(lat0)), rad(p[0]) * R]; }
+
+  // ---------------------------------------------------------------- dados
+  let catalog = null;
+  const ufCache = new Map();
+  async function loadCatalog() {
+    if (catalog) return catalog;
+    const r = await fetch(PARDAL + 'catalogo.json');
+    catalog = await r.json();
+    $('built').textContent = new Date(catalog.built_at).toLocaleDateString('pt-BR');
+    return catalog;
+  }
+  function loadUf(uf) {
+    if (!ufCache.has(uf)) {
+      ufCache.set(uf, fetch(PARDAL + `estados/${uf}/radares.geojson`).then((r) => r.ok ? r.json() : { features: [] }).then((g) => g.features));
+    }
+    return ufCache.get(uf);
+  }
+  async function camerasInBox(box) {
+    const cat = await loadCatalog();
+    const ufs = Object.entries(cat.ufs).filter(([uf, u]) => {
+      if (uf === 'BR' || !u.bbox) return false; // o arquivo nacional repete os estados
+      const [s, w, n, e] = u.bbox;
+      return !(box.n < s || box.s > n || box.e < w || box.w > e);
+    }).map(([uf]) => uf);
+    const all = (await Promise.all(ufs.map(loadUf))).flat();
+    return {
+      ufs,
+      cams: all.filter((f) => {
+        const [lon, lat] = f.geometry.coordinates;
+        return f.properties.active !== false && lat >= box.s && lat <= box.n && lon >= box.w && lon <= box.e;
+      }),
+    };
+  }
+
+  async function geocode(text) {
+    const m = text.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+    if (m) return { lat: +m[1], lon: +m[2], name: 'Coordenada' };
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&accept-language=pt-BR&q=${encodeURIComponent(text)}`;
+    const r = await fetch(url);
+    const list = await r.json();
+    if (!list.length) throw new Error(`Não achei "${text}".`);
+    return { lat: +list[0].lat, lon: +list[0].lon, name: list[0].display_name.split(',').slice(0, 2).join(',') };
+  }
+
+  async function route(a, b) {
+    const url = `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&annotations=speed`;
+    const r = await fetch(url);
+    const j = await r.json();
+    if (j.code !== 'Ok') throw new Error('Não deu para traçar a rota.');
+    const rt = j.routes[0];
+    const pts = rt.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
+    const speeds = rt.legs.flatMap((l) => l.annotation?.speed ?? []);
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + haversine(pts[i - 1], pts[i]));
+    return { pts, cum, speeds, distance: rt.distance, duration: rt.duration };
+  }
+
+  /** Radares a até 40 m da rota e no sentido dela (quando a fonte diz o sentido). */
+  function onRoute(rt, cams) {
+    const lat0 = rt.pts[0][0];
+    const P = rt.pts.map((p) => project(p, lat0));
+    const found = [];
+    for (const f of cams) {
+      const [lon, lat] = f.geometry.coordinates;
+      const c = project([lat, lon], lat0);
+      let best = { d: Infinity, i: 0, t: 0 };
+      for (let i = 0; i < P.length - 1; i++) {
+        const [ax, ay] = P[i], [bx, by] = P[i + 1];
+        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((c[0] - ax) * dx + (c[1] - ay) * dy) / len2));
+        const ex = ax + t * dx - c[0], ey = ay + t * dy - c[1];
+        const d = Math.hypot(ex, ey);
+        if (d < best.d) best = { d, i, t };
+      }
+      if (best.d > ON_ROUTE_M) continue;
+      const dir = f.properties.direction_deg;
+      if (dir != null) {
+        const seg = bearing(rt.pts[best.i], rt.pts[best.i + 1]);
+        const diff = Math.abs(((seg - dir + 540) % 360) - 180);
+        if (diff > 60) continue; // fiscaliza o outro sentido
+      }
+      const along = rt.cum[best.i] + best.t * (rt.cum[best.i + 1] - rt.cum[best.i]);
+      found.push({ lat, lon, along, ...f.properties });
+    }
+    found.sort((a, b) => a.along - b.along);
+    // Câmeras duplicadas (fontes diferentes no mesmo ponto) viram uma só.
+    return found.filter((c, i) => i === 0 || c.along - found[i - 1].along > 30);
+  }
+
+  // ---------------------------------------------------------------- desenho
+  const kindLabel = { FIXED: 'Radar fixo', RED_LIGHT: 'Avanço de sinal', SECTION: 'Velocidade média' };
+  function camIcon(c) {
+    const cls = c.kind === 'RED_LIGHT' ? ' red-light' : '';
+    return L.divIcon({ className: '', iconSize: [26, 26], html: c.limit_kmh ? `<div class="cam${cls}">${c.limit_kmh}</div>` : `<div class="cam unknown${cls}">R</div>` });
+  }
+  function carIcon(deg) {
+    return L.divIcon({ className: '', iconSize: [34, 34], html: `<div class="car" style="transform:rotate(${deg}deg)"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 19-7-4-7 4z" fill="#2E8BFF" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg></div>` });
+  }
+
+  let state = null; // { rt, cams, from, to }
+  function renderList(pos = -1) {
+    const el = $('list');
+    if (!state) return;
+    if (!state.cams.length) { el.innerHTML = '<div class="empty">Nenhum radar conhecido nesta rota.</div>'; return; }
+    el.innerHTML = '';
+    state.cams.forEach((c, i) => {
+      const passed = pos >= 0 && c.along < pos;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'item' + (passed ? ' passed' : '');
+      const dist = pos >= 0 ? c.along - pos : c.along;
+      b.innerHTML = `<div class="mini${c.limit_kmh ? '' : ' unknown'}">${c.limit_kmh ?? '?'}</div>
+        <div><b>${kindLabel[c.kind] ?? 'Radar'}</b><span>${c.source}${c.direction_deg != null ? ' · sentido da rota' : ''}</span></div>
+        <div class="d">${passed ? '✓' : dist < 1000 ? Math.round(dist) + ' m' : fmt(dist / 1000, 1) + ' km'}</div>`;
+      b.addEventListener('click', () => map.setView([c.lat, c.lon], 16));
+      el.appendChild(b);
+      if (i === 40 && state.cams.length > 41) {
+        const more = document.createElement('div');
+        more.className = 'empty';
+        more.textContent = `+ ${state.cams.length - 41} radares adiante`;
+        el.appendChild(more);
+      }
+    });
+  }
+
+  async function plan(evt) {
+    evt?.preventDefault();
+    stopSim();
+    const status = $('status');
+    status.className = 'status';
+    status.textContent = 'Procurando os endereços…';
+    $('go').disabled = true;
+    try {
+      const [a, b] = await Promise.all([geocode($('from').value), geocode($('to').value)]);
+      status.textContent = 'Traçando a rota…';
+      const rt = await route(a, b);
+      status.textContent = 'Cruzando com os radares…';
+      const lats = rt.pts.map((p) => p[0]), lons = rt.pts.map((p) => p[1]);
+      const m = 0.01;
+      const box = { s: Math.min(...lats) - m, n: Math.max(...lats) + m, w: Math.min(...lons) - m, e: Math.max(...lons) + m };
+      const { ufs, cams: candidates } = await camerasInBox(box);
+      const cams = onRoute(rt, candidates);
+      state = { rt, cams, from: a, to: b, ufs };
+
+      layers.route.clearLayers(); layers.cams.clearLayers(); layers.nearby.clearLayers(); layers.car.clearLayers();
+      L.polyline(rt.pts, { color: '#000', weight: 9, opacity: .55 }).addTo(layers.route);
+      L.polyline(rt.pts, { color: '#2E8BFF', weight: 5 }).addTo(layers.route);
+      L.marker([a.lat, a.lon], { icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<div class="pin"></div>' }) }).addTo(layers.route);
+      L.marker([b.lat, b.lon], { icon: L.divIcon({ className: '', iconSize: [16, 16], html: '<div class="pin end"></div>' }) }).addTo(layers.route);
+      const onSet = new Set(cams.map((c) => `${c.lat},${c.lon}`));
+      for (const f of candidates) {
+        const [lon, lat] = f.geometry.coordinates;
+        if (!onSet.has(`${lat},${lon}`)) L.marker([lat, lon], { icon: L.divIcon({ className: '', iconSize: [8, 8], html: '<div class="cam-off"></div>' }), interactive: false }).addTo(layers.nearby);
+      }
+      for (const c of cams) {
+        L.marker([c.lat, c.lon], { icon: camIcon(c) })
+          .bindTooltip(`${kindLabel[c.kind] ?? 'Radar'}${c.limit_kmh ? ' · ' + c.limit_kmh + ' km/h' : ''}<br>${c.source} · a ${fmt(c.along / 1000, 1)} km da saída`)
+          .addTo(layers.cams);
+      }
+      map.fitBounds(L.latLngBounds(rt.pts), { padding: [60, 60] });
+
+      $('sum-dist').textContent = rt.distance < 10000 ? fmt(rt.distance / 1000, 1) : thousands(rt.distance / 1000);
+      const min = Math.round(rt.duration / 60);
+      $('sum-time').textContent = min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${String(min % 60).padStart(2, '0')}`;
+      $('sum-cams').textContent = cams.length;
+      status.textContent = `${a.name} → ${b.name} · ${candidates.length} radares na região (${ufs.join(', ')}), ${cams.length} no caminho`;
+      $('chip-dot').style.background = 'var(--ok)';
+      $('chip-text').textContent = `Pardal · ${ufs.join(', ')}`;
+      $('sim').disabled = false;
+      $('speedup').disabled = false;
+      renderList();
+    } catch (e) {
+      status.className = 'status error';
+      status.textContent = e.message || 'Algo deu errado.';
+    } finally {
+      $('go').disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- motor (simulado, mesmo modelo do simulador do app)
+  const SENSORS = [
+    { key: 'rpm', label: 'Rotação', unit: 'rpm', max: 8000, fmt: (v) => thousands(Math.round(v / 10) * 10) },
+    { key: 'coolant', label: 'Temp. motor', unit: '°C', min: 40, max: 130 },
+    { key: 'map', label: 'MAP', unit: 'kPa', min: 20, max: 105 },
+    { key: 'throttle', label: 'Borboleta', unit: '%', max: 100 },
+    { key: 'load', label: 'Carga', unit: '%', max: 100 },
+    { key: 'battery', label: 'Bateria', unit: 'V', min: 10, max: 16, d: 1 },
+  ];
+  const cards = $('cards');
+  for (const s of SENSORS) {
+    cards.insertAdjacentHTML('beforeend', `<div class="card"><span class="label">${s.label}</span>
+      <div class="v"><span class="num" id="v-${s.key}">--</span><small>${s.unit}</small></div>
+      <div class="bar"><i id="b-${s.key}"></i></div></div>`);
+  }
+  const lights = $('lights');
+  for (let i = 0; i < 10; i++) lights.appendChild(document.createElement('i'));
+  function setEngine(e) {
+    for (const s of SENSORS) {
+      const v = e?.[s.key];
+      $('v-' + s.key).textContent = v == null ? '--' : s.fmt ? s.fmt(v) : fmt(v, s.d ?? 0);
+      $('b-' + s.key).style.width = v == null ? '0' : `${Math.max(0, Math.min(1, (v - (s.min ?? 0)) / (s.max - (s.min ?? 0)))) * 100}%`;
+    }
+    const rpm = e?.rpm ?? 0, redline = 6500, start = redline - 2500;
+    const lit = rpm <= start ? 0 : Math.min(10, Math.ceil((rpm - start) / 2500 * 10));
+    [...lights.children].forEach((el, i) => {
+      el.style.background = i >= lit ? '#10161E' : i < 4 ? 'var(--accent)' : i < 7 ? 'var(--warn)' : 'var(--danger)';
+    });
+  }
+  setEngine(null);
+
+  const GEARS = [8, 14, 20.5, 25.5, 31, 36]; // km/h a cada 1000 rpm
+  function engineFor(speed, accel) {
+    let gear = 0;
+    while (gear < GEARS.length - 1 && speed * 1000 / GEARS[gear] > 3600) gear++;
+    const rpm = Math.max(850, speed * 1000 / GEARS[gear] + (accel > 0 ? 300 : 0));
+    const throttle = Math.max(0, Math.min(95, 8 + accel * 28 + speed * 0.12));
+    return { rpm, coolant: 91 + Math.sin(Date.now() / 20000), map: 28 + throttle * 0.72, throttle, load: Math.min(98, 15 + throttle * 0.8), battery: 14.1 };
+  }
+
+  // ---------------------------------------------------------------- simulação da viagem
+  let sim = null;
+  let factor = 20;
+  function stopSim() {
+    if (sim) cancelAnimationFrame(sim.raf);
+    sim = null;
+    $('sim').textContent = 'SIMULAR VIAGEM';
+    $('pause').disabled = true;
+    $('pause').textContent = 'PAUSAR';
+    $('alert').className = 'overlay alert';
+    $('limit-sign').classList.remove('show');
+    $('speed-box').classList.remove('over');
+    $('speed').textContent = '--';
+    setEngine(null);
+  }
+  function pointAt(along) {
+    const { pts, cum } = state.rt;
+    let i = 0;
+    while (i < cum.length - 2 && cum[i + 1] < along) i++;
+    const t = Math.min(1, Math.max(0, (along - cum[i]) / ((cum[i + 1] - cum[i]) || 1)));
+    return { p: [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t], i };
+  }
+  function startSim() {
+    if (!state) return;
+    stopSim();
+    $('sim').textContent = 'PARAR';
+    $('pause').disabled = false;
+    $('pause').textContent = 'PAUSAR';
+    const marker = L.marker(state.rt.pts[0], { icon: carIcon(0), zIndexOffset: 1000 }).addTo(layers.car);
+    sim = { pos: 0, v: 0, last: performance.now(), marker, overshoot: new Set(), heading: 0, follow: 0 };
+    // Uma em cada três passagens o "motorista" chega acima do limite, para mostrar o alerta.
+    state.cams.forEach((c, i) => { if (i % 3 === 1 && c.limit_kmh) sim.overshoot.add(i); });
+    map.setZoom(15);
+    const step = (now) => {
+      if (sim.paused) {
+        sim.last = now;
+        sim.raf = requestAnimationFrame(step);
+        return;
+      }
+      const dt = Math.min(0.1, (now - sim.last) / 1000) * factor;
+      sim.last = now;
+      const { i } = pointAt(sim.pos);
+      const roadKmh = (state.rt.speeds[i] ?? 22) * 3.6;
+      let target = Math.min(120, Math.max(30, roadKmh * 1.05));
+      const nextIdx = state.cams.findIndex((c) => c.along > sim.pos);
+      const next = nextIdx >= 0 ? state.cams[nextIdx] : null;
+      const dist = next ? next.along - sim.pos : Infinity;
+      if (next?.limit_kmh && dist < ALERT_M) {
+        target = sim.overshoot.has(nextIdx) ? next.limit_kmh + 14 : Math.min(target, next.limit_kmh - 3);
+      }
+      const vms = sim.v / 3.6, tms = target / 3.6;
+      const accel = Math.max(-3, Math.min(2.2, (tms - vms) * 0.6));
+      sim.v = Math.max(0, (vms + accel * dt) * 3.6);
+      sim.pos += (sim.v / 3.6) * dt;
+      if (sim.pos >= state.rt.distance) { sim.pos = state.rt.distance; sim.v = 0; }
+
+      const at = pointAt(sim.pos);
+      const ahead = pointAt(Math.min(state.rt.distance, sim.pos + 25));
+      const hdg = bearing(at.p, ahead.p);
+      if (Number.isFinite(hdg) && (ahead.p[0] !== at.p[0] || ahead.p[1] !== at.p[1])) sim.heading = hdg;
+      marker.setLatLng(at.p).setIcon(carIcon(sim.heading));
+      if (now - sim.follow > 400) { map.panTo(at.p, { animate: true, duration: 0.4 }); sim.follow = now; }
+
+      const e = engineFor(sim.v, accel);
+      setEngine(e);
+      $('speed').textContent = Math.round(sim.v);
+
+      const alert = $('alert'), sign = $('limit-sign');
+      if (next && dist < ALERT_M) {
+        const over = next.limit_kmh && sim.v > next.limit_kmh + 1;
+        alert.className = 'overlay alert show' + (over ? ' danger' : '');
+        $('alert-sign').textContent = next.limit_kmh ?? '?';
+        $('alert-title').textContent = over ? 'REDUZA' : (kindLabel[next.kind] ?? 'Radar').toUpperCase();
+        $('alert-dist').textContent = `${Math.round(dist)} m`;
+        $('alert-sub').textContent = over ? `${Math.round(sim.v)} km/h — limite ${next.limit_kmh}` : `${next.limit_kmh ? 'Limite ' + next.limit_kmh + ' km/h' : 'Limite não informado'} · ${next.source}`;
+        sign.textContent = next.limit_kmh ?? '?';
+        sign.classList.toggle('show', !!next.limit_kmh);
+        $('speed-box').classList.toggle('over', !!over);
+      } else {
+        alert.className = 'overlay alert';
+        sign.classList.remove('show');
+        $('speed-box').classList.remove('over');
+      }
+      if (Math.round(now / 500) !== sim.lastList) { sim.lastList = Math.round(now / 500); renderList(sim.pos); }
+      if (sim.pos >= state.rt.distance) { $('status').textContent = 'Chegou ao destino.'; stopSim(); return; }
+      sim.raf = requestAnimationFrame(step);
+    };
+    sim.raf = requestAnimationFrame(step);
+  }
+
+  $('route-form').addEventListener('submit', plan);
+  $('sim').addEventListener('click', () => (sim ? stopSim() : startSim()));
+  $('pause').addEventListener('click', () => {
+    if (!sim) return;
+    sim.paused = !sim.paused;
+    $('pause').textContent = sim.paused ? 'SEGUIR' : 'PAUSAR';
+  });
+  $('speedup').addEventListener('click', () => {
+    factor = factor === 20 ? 60 : factor === 60 ? 5 : 20;
+    $('speedup').textContent = `×${factor}`;
+  });
+  $('here').addEventListener('click', () => {
+    if (!navigator.geolocation) return;
+    $('status').textContent = 'Pegando sua posição…';
+    navigator.geolocation.getCurrentPosition(
+      (p) => { $('from').value = `${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`; $('status').textContent = 'Origem: sua posição.'; },
+      () => { $('status').textContent = 'Não foi possível pegar a posição.'; },
+    );
+  });
+
+  loadCatalog().then(() => {
+    $('chip-dot').style.background = 'var(--ok)';
+    $('chip-text').textContent = 'Pardal carregado';
+  }).catch(() => { $('chip-text').textContent = 'Sem acesso à base de radares'; $('chip-dot').style.background = 'var(--danger)'; });
+  plan();
+})();
+</script>
+</body>
+</html>

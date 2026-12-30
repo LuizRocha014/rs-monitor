@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "template" (Car App Library): no carro só aparece vindo da Play Store; no DHU aparece direto. -->
+<automotiveApp>
+    <uses name="template" />
+</automotiveApp>

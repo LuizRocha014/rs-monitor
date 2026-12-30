@@ -1,0 +1,12 @@
+name: rs_monitor_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+workspace:
+  - app
+  - packages/obd_core
+  - packages/nav_core
+  - packages/rs_data
+  - tools/elm_sim

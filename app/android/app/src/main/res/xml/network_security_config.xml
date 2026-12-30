@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HTTP sem TLS só para o PC pelo cabo (adb reverse → 127.0.0.1): é de onde o catálogo de regiões vem no
+     desenvolvimento. Qualquer outro endereço precisa de HTTPS. O ELM327 Wi-Fi usa socket TCP cru e não passa por aqui. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Conta-giros de 270° (mesma geometria do app): trilho, zona vermelha a partir do corte, arco azul e ponteiro. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M37.03,70.97 A24,24 0 1,1 70.97,70.97"
+        android:strokeWidth="5.5"
+        android:strokeColor="#1A2330"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M77.89,51.66 A24,24 0 0,1 70.97,70.97"
+        android:strokeWidth="5.5"
+        android:strokeColor="#FF4D3D"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M37.03,70.97 A24,24 0 1,1 73.42,39.89"
+        android:strokeWidth="5.5"
+        android:strokeColor="#2E8BFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,54 L69.37,42.83"
+        android:strokeWidth="3.5"
+        android:strokeColor="#F4F8FC"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M50,54 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"
+        android:fillColor="#F4F8FC" />
+</vector>

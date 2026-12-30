@@ -1,0 +1,9 @@
+{
+  "sources": {
+    "sudeste": { "url": "https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf" }
+  },
+  "regions": [
+    { "id": "bauru", "name": "Bauru e arredores", "source": "sudeste", "bbox": [-49.30, -22.54, -48.82, -22.08], "maxzoom": 15 },
+    { "id": "sp", "name": "Estado de São Paulo", "source": "sudeste", "bbox": [-53.11, -25.31, -44.16, -19.78], "maxzoom": 14 }
+  ]
+}

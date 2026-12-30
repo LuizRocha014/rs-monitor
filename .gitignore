@@ -1,0 +1,38 @@
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+*.log
+
+# Android / Gradle / Kotlin
+.gradle/
+.kotlin/
+.cxx/
+local.properties
+
+# Assinatura e segredos: nunca versionar
+key.properties
+*.jks
+*.keystore
+.env
+.env.*
+
+# Saídas locais: APKs e regiões de mapa (passam do limite de 100 MB do GitHub)
+/dist/
+*.apk
+*.aab
+*.pmtiles
+*.osm.pbf
+
+# Python (tools/offline_maps)
+.venv/
+__pycache__/
+
+# IDE / sistema
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+name: elm_sim
+description: Simulador de ELM327 por TCP para desenvolver o RS Monitor sem o carro.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.12.0
+
+resolution: workspace
+
+dependencies:
+  obd_core:
+    path: ../../packages/obd_core

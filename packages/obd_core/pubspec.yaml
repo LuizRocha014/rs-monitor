@@ -1,0 +1,12 @@
+name: obd_core
+description: Núcleo do RS Monitor em Dart puro — protocolo ELM327, PIDs, falhas, agendador e performance.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.12.0
+
+resolution: workspace
+
+dev_dependencies:
+  test: any

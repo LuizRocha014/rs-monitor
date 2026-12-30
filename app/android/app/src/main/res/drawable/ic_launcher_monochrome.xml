@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camada do ícone temático (Android 13+): o sistema pinta com a cor do tema. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M37.03,70.97 A24,24 0 1,1 73.42,39.89"
+        android:strokeWidth="5.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M77.89,51.66 A24,24 0 0,1 70.97,70.97"
+        android:strokeWidth="5.5"
+        android:strokeColor="#99FFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,54 L69.37,42.83"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M50,54 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0"
+        android:fillColor="#FFFFFFFF" />
+</vector>

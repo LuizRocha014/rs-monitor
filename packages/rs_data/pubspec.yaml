@@ -1,0 +1,23 @@
+name: rs_data
+description: Banco local do RS Monitor (drift) — sessões gravadas, corridas e leituras de falha.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.12.0
+
+resolution: workspace
+
+dependencies:
+  drift: '>=2.28.0 <2.34.6'
+  drift_flutter: ^0.3.1
+  flutter:
+    sdk: flutter
+  obd_core:
+    path: ../obd_core
+
+dev_dependencies:
+  build_runner: ^2.10.0
+  flutter_test:
+    sdk: flutter
+  drift_dev: '>=2.28.0 <2.34.6'
